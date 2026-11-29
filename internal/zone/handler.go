@@ -52,36 +52,50 @@ func (h *Handler) Handle(ctx context.Context, log logr.Logger, pod *corev1.Pod, 
 		return nil
 	}
 
-	pods := make([]corev1.Pod, 0)
-	err := h.listPodsInZone(ctx, log, dep, pod, &pods)
-	if err != nil {
-		return fmt.Errorf("unable to list pods: %w", err)
-	}
-
-	pool := NewDeletionCostPool()
-	for _, pod := range pods {
-		if cost, exist := controller.GetPodDeletionCost(&pod); exist {
-			pool.AddValue(cost)
-			continue
+	cost, cached := h.cache.Get(pod.UID)
+	if !cached {
+		var err error
+		cost, err = h.nextFreeCost(ctx, log, pod, dep)
+		if err != nil {
+			return err
 		}
-		if v, cached := h.cache.Get(pod.UID); cached {
-			pool.AddValue(v)
-		}
+		h.cache.Set(pod.UID, cost)
 	}
-	cost, err := pool.FindNextFree()
-	if err != nil {
-		return fmt.Errorf("unable to find next cost value: %w", err)
-	}
-	h.cache.Set(pod.UID, cost)
 
 	patch := client.MergeFrom(pod.DeepCopy())
 	controller.ApplyPodDeletionCost(pod, cost)
-	err = h.client.Patch(ctx, pod, patch)
+	err := h.client.Patch(ctx, pod, patch)
 	if err != nil {
 		return err
 	}
 	log.WithValues(controller.PodDeletionCostAnnotation, cost).Info("updated")
 	return nil
+}
+
+func (h *Handler) nextFreeCost(ctx context.Context, log logr.Logger, pod *corev1.Pod, dep *v1.Deployment) (int, error) {
+	pods := make([]corev1.Pod, 0)
+	if err := h.listPodsInZone(ctx, log, dep, pod, &pods); err != nil {
+		return 0, fmt.Errorf("unable to list pods: %w", err)
+	}
+
+	pool := NewDeletionCostPool()
+	for _, p := range pods {
+		if p.UID == pod.UID {
+			continue
+		}
+		if cost, exist := controller.GetPodDeletionCost(&p); exist {
+			pool.AddValue(cost)
+			continue
+		}
+		if v, cached := h.cache.Get(p.UID); cached {
+			pool.AddValue(v)
+		}
+	}
+	cost, err := pool.FindNextFree()
+	if err != nil {
+		return 0, fmt.Errorf("unable to find next cost value: %w", err)
+	}
+	return cost, nil
 }
 
 func (h *Handler) listPodsInZone(
