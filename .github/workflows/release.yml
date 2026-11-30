@@ -11,7 +11,7 @@ permissions:
   packages: write
 
 env:
-  MISE_VERSION: 2026.11.9
+  MISE_VERSION: 2026.11.12
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
