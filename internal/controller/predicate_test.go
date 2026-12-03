@@ -91,6 +91,16 @@ func TestAcceptPod(t *testing.T) {
 			want: true,
 		},
 		{
+			name: "pod failed → true",
+			pod:  &corev1.Pod{Status: corev1.PodStatus{Phase: corev1.PodFailed}},
+			want: true,
+		},
+		{
+			name: "pod succeeded → true",
+			pod:  &corev1.Pod{Status: corev1.PodStatus{Phase: corev1.PodSucceeded}},
+			want: true,
+		},
+		{
 			name: "pod not running → false",
 			pod: &corev1.Pod{
 				Status: corev1.PodStatus{

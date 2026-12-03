@@ -23,8 +23,8 @@ const (
 	// Deployment switches type, so the foreign value is replaced rather than
 	// trusted.
 	//
-	// Note the reverse switch is not symmetric: "zone" returns early for any pod
-	// that already carries a cost, so it will not reclaim pods ranked here. See
+	// Note the reverse switch is not symmetric: "zone" leaves alone costs far
+	// below MaxInt32, so it will not reclaim pods ranked here. See
 	// the README section on switching a Deployment's type.
 	ManagedByAnnotation = "pod-deletion-cost.lablabs.io/managed-by"
 

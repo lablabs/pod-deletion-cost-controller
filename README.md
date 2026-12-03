@@ -60,6 +60,8 @@ Within each zone, pods receive descending cost values:
 
 Different zones independently allocate their own cost values. This ensures that during scale-down, Kubernetes removes pods evenly across zones.
 
+The costs in a zone stay dense: `n` live pods hold `2147483647` down to `2147483647 - n + 1`. When a pod leaves a zone (it is deleted, terminating, `Succeeded` or `Failed`), the zone's last pod moves into the free slot on the next reconcile of a pod in the ReplicaSet. Duplicate costs are split the same way. A cost more than 1,048,576 below `2147483647` (for example set by hand or by `timestamp-rank`) is left alone and takes no slot. A cost inside that window that is not in the dense range is rewritten.
+
 ### Example Scenario
 
 **Initial state:** 6 pods across 3 zones
@@ -152,14 +154,14 @@ one direction today:
   not immediate, though: the Deployment watch only enqueues pods that have **no** cost yet,
   so the repair happens on the next reconcile triggered by any pod of that ReplicaSet (a
   controller restart re-lists everything and also does it).
-- **`timestamp-rank` -> `zone`**: **not** handled. `zone` returns early for any pod that
-  already has a cost, so pods keep their old ranks while newly created pods get zone values
+- **`timestamp-rank` -> `zone`**: **not** handled. `zone` leaves alone any cost more than
+  1,048,576 below `MaxInt32`, so pods keep their old ranks while newly created pods get zone values
   descending from `MaxInt32`. Since ranks are small, every leftover pod then sorts below
   every zone-assigned pod and is deleted first, ignoring zone balance until the last one is
   replaced.
 
-The same applies to `zone` -> `timestamp` in #19, and to any cost set by hand: `zone` has
-always treated the presence of the annotation as "done". Recreating the pods (or rolling
+The same applies to `zone` -> `timestamp` in #19, and to any cost set by hand below that
+window. Recreating the pods (or rolling
 the Deployment) after switching to `zone` avoids the issue. Teaching `zone` to recognise a
 foreign `managed-by` stamp is left to a follow-up, since it changes the behaviour of the
 default algorithm.
