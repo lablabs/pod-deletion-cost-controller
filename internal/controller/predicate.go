@@ -29,12 +29,17 @@ func IsDeleting(pod *corev1.Pod) bool {
 	return pod.DeletionTimestamp != nil
 }
 
+// IsFinished return true if Pod is in a terminal phase
+func IsFinished(pod *corev1.Pod) bool {
+	return pod.Status.Phase == corev1.PodSucceeded || pod.Status.Phase == corev1.PodFailed
+}
+
 // IsAccepted return true if Pod should be accepted by reconcile loop
 func IsAccepted(pod *corev1.Pod) bool {
 	//
-	// 1️⃣ Always accept pods that are being deleted
+	// 1️⃣ Always accept pods that are being deleted or finished
 	//
-	if IsDeleting(pod) {
+	if IsDeleting(pod) || IsFinished(pod) {
 		return true
 	}
 
