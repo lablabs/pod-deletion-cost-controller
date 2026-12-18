@@ -86,7 +86,7 @@ func mapDeploymentToPodReconcileFunc(c client.Client) handler.MapFunc {
 // owning ReplicaSet, resolved through the PodToRSIndex field index. When the Pod
 // has no owning ReplicaSet the list is left untouched and no error is returned,
 // so callers must treat an empty result as "nothing to rank" rather than an error.
-func ListPodsByOwnerRSIndex(ctx context.Context, c client.Client, pod *corev1.Pod, list *corev1.PodList) error {
+func ListPodsByOwnerRSIndex(ctx context.Context, c client.Client, pod *corev1.Pod, list *corev1.PodList, opts ...client.ListOption) error {
 	var rsUID types.UID
 	for _, owner := range pod.OwnerReferences {
 		if owner.Kind == "ReplicaSet" {
@@ -99,10 +99,11 @@ func ListPodsByOwnerRSIndex(ctx context.Context, c client.Client, pod *corev1.Po
 		return nil
 	}
 
-	return c.List(ctx, list,
+	opts = append(opts,
 		client.InNamespace(pod.Namespace),
 		client.MatchingFields{PodToRSIndex: string(rsUID)},
 	)
+	return c.List(ctx, list, opts...)
 }
 
 // GetDeployment return deployment associated with Pod
